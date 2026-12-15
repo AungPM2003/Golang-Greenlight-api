@@ -8,24 +8,6 @@ import (
 	"greenlight.aung.net/internal/data"
 )
 
-func (app *application) createMovieHandler(w http.ResponseWriter, r *http.Request) {
-
-	//create a struct holding for the expected request
-	var input struct {
-		Title   string   `json:"title"`
-		Year    int32    `json:"year"`
-		Runtime int32    `json:"runtime"`
-		Genres  []string `json:"genres"`
-	}
-
-	err := app.readJSON(w, r, &input)
-	if err != nil {
-		app.errorJSONResponse(w, r, http.StatusBadRequest, err.Error())
-		return
-	}
-	fmt.Fprintf(w, "%v\n", input)
-}
-
 // Add a showMovieHandler for the "GET /v1/movies/:id" endpoint. For now, we retrieve
 // the interpolated "id" parameter from the current URL and include it in a placeholder
 // response.
@@ -51,4 +33,22 @@ func (app *application) showMovieHandler(w http.ResponseWriter, r *http.Request)
 		app.serverErrorResponse(w, r, err)
 	}
 
+}
+
+func (app *application) createMovieHandler(w http.ResponseWriter, r *http.Request) {
+	//declare the anonymous destination for the expect json
+	var input struct {
+		Title   string       `json:"title"`
+		Year    int32        `json:"year,omitempty"`
+		Runtime data.Runtime `json:"runtime,omitempty"`
+		Genres  []string     `json:"genres,omitempty"`
+	}
+
+	err := app.readJSON(w, r, &input)
+	if err != nil {
+		app.badRequestResponse(w, r, err)
+		return
+	}
+
+	fmt.Fprintf(w, "%v \n", input)
 }

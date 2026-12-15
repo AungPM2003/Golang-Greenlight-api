@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/julienschmidt/httprouter"
 )
@@ -43,31 +44,48 @@ func (app *application) writeJSON(w http.ResponseWriter, status int, data envelo
 }
 
 func (app *application) readJSON(w http.ResponseWriter, r *http.Request, dst interface{}) error {
-	//decode the request into target destination
-	err := json.NewDecoder(r.Body).Decode(dst)
+	//let declare the limited size of the request body to 1 MB
+	maxBytes := 1_048_576
+	r.Body = http.MaxBytesReader(w, r.Body, int64(maxBytes))
+	decoder := json.NewDecoder(r.Body)
+	decoder.DisallowUnknownFields() //raise error when there is unknown fields to map
+
+	err := decoder.Decode(&dst)
 	if err != nil {
-		//three error triage
+
 		var syntaxError *json.SyntaxError
 		var unmarshalTypeError *json.UnmarshalTypeError
 		var invalidUnmarshalError *json.InvalidUnmarshalError
+
 		switch {
 		case errors.As(err, &syntaxError):
-			return fmt.Errorf("body contains badly-formed JSON (at character %d)", syntaxError.Offset)
+			return fmt.Errorf("The body contains badly-formed json at character %d", syntaxError.Offset)
 		case errors.Is(err, io.ErrUnexpectedEOF):
-			return fmt.Errorf("body contains badly-formed JSON")
+			return errors.New("The body contains badly-formed json")
 		case errors.As(err, &unmarshalTypeError):
 			if unmarshalTypeError.Field != "" {
-
-				return fmt.Errorf("body contains incorrect JSON type for field %q", unmarshalTypeError.Field)
+				return fmt.Errorf("body contains incorrect JSON type for the field %q", unmarshalTypeError.Field)
 			}
-			return fmt.Errorf("body contains incorrect JSON type (at character %d)", unmarshalTypeError.Offset)
+			return fmt.Errorf("body contains incorrect JSON type at character %d", unmarshalTypeError.Offset)
 		case errors.Is(err, io.EOF):
-			return fmt.Errorf("body must not be empty")
+			return errors.New("Body must not be empty")
+		case strings.HasPrefix(err.Error(), "json:unknown field "):
+			fieldName := strings.TrimPrefix(err.Error(), "json:unknown field ")
+			return fmt.Errorf("body contain unknown field %s", fieldName)
+
+		case err.Error() == "http: request body too large ":
+			return fmt.Errorf("body must not be larger than the %d bytes.", maxBytes)
 		case errors.As(err, &invalidUnmarshalError):
 			panic(err)
 		default:
 			return err
 		}
+
+	}
+
+	err = decoder.Decode(&struct{}{})
+	if err != io.EOF {
+		return errors.New("body must only contain a single JSON value")
 	}
 
 	return nil

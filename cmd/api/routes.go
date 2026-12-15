@@ -18,6 +18,7 @@ func (app *application) routes() *httprouter.Router {
 	//error routing
 	router.MethodNotAllowed = http.HandlerFunc(app.methodNotAllowedResponse)
 	router.NotFound = http.HandlerFunc(app.notFoundResponse)
+
 	return router
 
 }
