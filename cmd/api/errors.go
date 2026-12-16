@@ -43,3 +43,8 @@ func (app *application) methodNotAllowedResponse(w http.ResponseWriter, r *http.
 func (app *application) badRequestResponse(w http.ResponseWriter, r *http.Request, err error) {
 	app.errorJSONResponse(w, r, http.StatusBadRequest, err.Error())
 }
+
+// <--- Faild Validation Response -->
+func (app *application) failedValidationResponse(w http.ResponseWriter, r *http.Request, errors map[string]string) {
+	app.errorJSONResponse(w, r, http.StatusUnprocessableEntity, errors)
+}
